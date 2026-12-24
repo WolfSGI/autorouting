@@ -1,3 +1,4 @@
+import pytest
 from autorouting import Router, Route, MatchedRoute
 
 
@@ -87,3 +88,43 @@ def test_description():
             ]
         }
     }
+
+
+@pytest.mark.parametrize("path", (
+    "/user/{name}",
+    "/user/{uid:string}",
+    "/user/{name:string}",
+))
+@pytest.mark.parametrize("namespace", ("GET", "POST"))
+def test_same_path_with_other_variables(path, namespace):
+    router = Router()
+    router.add("/user/{uid}", "GET", "component A")
+    with pytest.raises(ValueError):
+        router.add(path, namespace, "component B")
+
+    # The first route still works.
+    assert list(router) == ["/user/{uid}"]
+    assert router.get("/user/1", "GET").params == {"uid": "1"}
+
+
+def test_same_regular_expression_with_other_variables():
+    router = Router()
+    router.add(r"/{x:\d+}/new", "GET", "component A")
+    router.add(r"/{x:\d+}", "GET", "component B")
+    assert router.get("/1", "GET").component == "component B"
+    assert router.get("/1/new", "GET").component == "component A"
+    with pytest.raises(ValueError):
+        router.add(r"/{y:\d+}", "POST", "component C")
+
+
+def test_similar_paths_with_other_variables():
+    router = Router()
+    router.add("/user/{uid}", "GET", "component A")
+    router.add("/user/{uid}", "POST", "component B")
+    router.add("/user/{name}/edit", "GET", "component D")
+    router.add("/user/{number:digit}", "GET", "component C")
+
+    assert router.get("/user/a", "GET").params == {"uid": "a"}
+    assert router.get("/user/a", "POST").params == {"uid": "a"}
+    assert router.get("/user/1", "GET").params == {"number": "1"}
+    assert router.get("/user/a/edit", "GET").params == {"name": "a"}

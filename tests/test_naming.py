@@ -1,5 +1,6 @@
 import re
 import pytest
+from uuid import uuid4
 from autorouting import Router, MatchedRoute
 from autorouting.url import RouteURL
 from hamcrest import equal_to
@@ -54,3 +55,47 @@ def test_route_naming_duplicate_same_group():
         component='component A',
         params={'var': '1'}
     )
+
+
+@pytest.fixture
+def named_router():
+    router = Router()
+    router.add("/about", "GET", "about", name="about")
+    router.add("/tag/{name}", "GET", "tag", name="tag")
+    router.add("/a/{x:digit}/b/{y}", "GET", "a", name="a")
+    return router
+
+
+@pytest.mark.parametrize("name, variables, expected", (
+    ("about", {}, "/about"),
+    ("about", {"page": 2}, "/about?page=2"),
+    ("tag", {"name": "caf\u00e9"}, "/tag/caf%C3%A9"),
+    ("tag", {"name": 12}, "/tag/12"),
+    ("a", {"x": 1, "y": "b"}, "/a/1/b/b"),
+    ("a", {"y": "b", "z": ["c", "d"], "x": 1}, "/a/1/b/b?z=c&z=d"),
+    ("unknown", {}, None),
+))
+def test_path_for(named_router, name, variables, expected):
+    assert named_router.path_for(name, **variables) == expected
+
+
+@pytest.mark.parametrize("variables, error", (
+    ({"x": 1}, KeyError),
+    ({"x": "one", "y": 2}, ValueError),
+    ({"x": "", "y": 2}, ValueError),
+    ({"x": 1, "y": "b/c"}, ValueError),
+))
+def test_path_for_wrong_variables(named_router, variables, error):
+    with pytest.raises(error):
+        named_router.path_for("a", **variables)
+
+
+def test_path_for_uuid():
+    router = Router()
+    router.add("/doc/{uid:uuid}", "GET", "component", name="doc")
+    uid = uuid4()
+    assert router.path_for("doc", uid=uid) == f"/doc/{uid}"
+    assert router.path_for("doc", uid=str(uid)) == f"/doc/{uid}"
+    for value in ("", "12", f"{uid}0", uid.hex, f"{uid}\n"):
+        with pytest.raises(ValueError):
+            router.path_for("doc", uid=value)

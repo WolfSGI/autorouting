@@ -27,3 +27,14 @@ def test_matcher_wildcard_matching():
     assert matcher.matches('foo') is True
     assert matcher.matches('bar') is True
     assert matcher.matches('') is True
+
+
+def test_matcher_wildcard_case():
+    assert Wildcard("*.example.com").matches("www.example.com") is True
+    assert Wildcard("*.example.com").matches("www.Example.com") is False
+
+
+def test_matcher_wildcard_equality():
+    # Routes are compared with their requirements.
+    assert Wildcard("f*") == Wildcard("f*")
+    assert Wildcard("f*") != Wildcard("g*")
