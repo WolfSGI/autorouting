@@ -57,6 +57,28 @@ def test_route_naming_duplicate_same_group():
     )
 
 
+@pytest.mark.parametrize("names", (("users", None), (None, "users")))
+def test_route_naming_optional(names):
+    router = Router()
+    for namespace, name in zip(("GET", "POST"), names):
+        router.add("/users", namespace, namespace.lower(), name=name)
+    assert router["/users"].name == "users"
+    assert router.path_for("users") == "/users"
+    assert router.get("/users", "GET").component == "get"
+    assert router.get("/users", "POST").component == "post"
+
+
+def test_route_naming_conflict_after_unnamed():
+    router = Router()
+    router.add("/users", "GET", "list", name="users")
+    router.add("/users", "POST", "create")
+    with pytest.raises(NameError):
+        router.add("/users", "PUT", "replace", name="people")
+    assert list(router["/users"]) == ["GET", "POST"]
+    assert router["/users"].name == "users"
+    assert router.get_by_name("people") is None
+
+
 @pytest.fixture
 def named_router():
     router = Router()

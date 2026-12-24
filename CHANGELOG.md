@@ -17,6 +17,7 @@
 - `extract_slugs` and `unslugify` are replaced by `parse_path`.
 - `Wildcard` is case sensitive on all the systems.
 - `autoroutes` and `frozendict` are not dependencies anymore.
+- A `Route` cannot be pickled or deep-copied anymore.
 
 ### Fixes
 
@@ -30,13 +31,16 @@
 - `del router[path]`, `copy()` and `copy.copy()` were not working.
 - A refused route, or a refused `|=`, leaves nothing behind.
 - `get_by_name(None)` returned the last route without a name.
+- A route without a name can be added to a path that has one: it raised a
+  `NameError`, unless it was added first. The same goes for merging.
 
 ### Other changes
 
 - `{x:uuid}` accepts a UUID.
 - `PathTree` finds any value from a path, without the rest of `Router`.
-- `Router.get_mismatch` tells why there is no route: the path, the namespace
-  or the requirements.
+- `Router.get_group` returns the routes of a path by namespace, and
+  `Route.get_unmet_requirements` those of its requirements that are not
+  fulfilled. They tell why there is no route.
 - `Router.path_for` returns the URL of a named route.
 - Finding a route takes about half the time, and building a URL about six
   times less.
