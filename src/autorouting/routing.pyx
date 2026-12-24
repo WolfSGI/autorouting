@@ -440,6 +440,19 @@ class MatchedRoute(NamedTuple):
     params: dict
 
 
+class Mismatch(NamedTuple):
+    """Why a router has no route: how far the search went.
+
+    `namespaces` are those of the path. There is none if the path is unknown.
+
+    `refused` has the requirements that are not fulfilled, for each route of
+    the namespace. There is none if the path does not have this namespace.
+    """
+    path: str
+    namespaces: tuple = ()
+    refused: tuple[Mapping, ...] = ()
+
+
 def route_sorter(route):
     return -route.priority, -len(route.requirements)
 
@@ -557,6 +570,28 @@ class Router(MutableMapping):
                     MatchedRoute, (
                         path, namespace, (<tuple>route)[0], found[1]))
         return None
+
+    def get_mismatch(self, str path, namespace, extra=None):
+        """Why `get` returns None, or None if there is a route.
+
+        This is meant to be called after `get`, which stays fast.
+        """
+        cdef PathTree tree = self._tree
+        group, _ = tree.match(path)
+        if group is None:
+            return Mismatch(path)
+        extra = {} if extra is None else extra
+        refused = []
+        for route in group.get(namespace, ()):
+            unfulfilled = {
+                name: requirement
+                for name, requirement in route.requirements.items()
+                if name not in extra or not requirement.matches(extra[name])
+            }
+            if not unfulfilled:
+                return None
+            refused.append(unfulfilled)
+        return Mismatch(path, tuple(group), tuple(refused))
 
     def get_by_name(self, name):
         path = self._names.get(name)

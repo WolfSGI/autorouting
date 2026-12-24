@@ -35,6 +35,8 @@
 
 - `{x:uuid}` accepts a UUID.
 - `PathTree` finds any value from a path, without the rest of `Router`.
+- `Router.get_mismatch` tells why there is no route: the path, the namespace
+  or the requirements.
 - `Router.path_for` returns the URL of a named route.
 - Finding a route takes about half the time, and building a URL about six
   times less.

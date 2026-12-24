@@ -87,6 +87,32 @@ assert [
 A requirement is any object with a `matches(value)` method, like the matchers
 of PyHamcrest.
 
+## When there is no route
+
+`get` returns None. Then, `get_mismatch` tells how far the search went:
+
+```python
+from hamcrest import equal_to
+
+# The path is unknown.
+mismatch = router.get_mismatch("/unknown", "GET")
+assert mismatch.namespaces == ()
+
+# It is known, but not for this namespace.
+mismatch = router.get_mismatch("/user/12", "DELETE")
+assert mismatch.namespaces == ("GET", "POST")
+assert mismatch.refused == ()
+
+# The requirements refused by each route.
+is_json = equal_to("json")
+router.add("/export", "GET", "export", requirements={"format": is_json})
+mismatch = router.get_mismatch("/export", "GET", extra={"format": "csv"})
+assert mismatch.refused == ({"format": is_json},)
+```
+
+With HTTP methods as namespaces, this is a 404, a 405 with its `Allow` header,
+and what the requirement means: the router does not know.
+
 ## URLs
 
 ```python
