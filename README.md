@@ -89,25 +89,25 @@ of PyHamcrest.
 
 ## When there is no route
 
-`get` returns None. Then, `get_mismatch` tells how far the search went:
+`get` returns None. Then, `get_group` returns what is registered for the path:
+its routes, by namespace.
 
 ```python
 from hamcrest import equal_to
 
 # The path is unknown.
-mismatch = router.get_mismatch("/unknown", "GET")
-assert mismatch.namespaces == ()
+assert router.get_group("/unknown") is None
 
-# It is known, but not for this namespace.
-mismatch = router.get_mismatch("/user/12", "DELETE")
-assert mismatch.namespaces == ("GET", "POST")
-assert mismatch.refused == ()
+# It is known, but not for DELETE.
+group = router.get_group("/user/12")
+assert list(group) == ["GET", "POST"]
 
-# The requirements refused by each route.
+# It is known for GET, but the only route refuses this format.
 is_json = equal_to("json")
 router.add("/export", "GET", "export", requirements={"format": is_json})
-mismatch = router.get_mismatch("/export", "GET", extra={"format": "csv"})
-assert mismatch.refused == ({"format": is_json},)
+(route,) = router.get_group("/export")["GET"]
+assert route.get_unmet_requirements({"format": "csv"}) == {"format": is_json}
+assert route.get_unmet_requirements({"format": "json"}) == {}
 ```
 
 With HTTP methods as namespaces, this is a 404, a 405 with its `Allow` header,
@@ -122,6 +122,18 @@ assert router.path_for("tag", name="a b?", page=2) == "/tag/a%20b%3F/2"
 assert router.path_for("tag", name="a", page=2, sort="date") == (
     "/tag/a/2?sort=date")
 assert router.path_for("unknown") is None
+```
+
+The name is the one of the path, shared by all its routes. It can be given with
+any of them, and the others can leave it out. Two different names for the same
+path, or the same name for two paths, raise a `NameError`. Merging routers with
+`|` follows the same rules, whatever their order:
+
+```python
+router.add("/users", "GET", "list", name="users")
+router.add("/users", "POST", "create")
+assert router["/users"].name == "users"
+assert router.path_for("users") == "/users"
 ```
 
 The values are checked and encoded. Those that are not in the path go to the

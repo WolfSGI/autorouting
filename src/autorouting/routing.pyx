@@ -432,25 +432,21 @@ class Route(NamedTuple):
     requirements: Mapping
     priority: int = 0
 
+    def get_unmet_requirements(self, extra: Mapping | None = None) -> dict:
+        """The requirements that prevent this route from being used."""
+        extra = {} if extra is None else extra
+        return {
+            name: requirement
+            for name, requirement in self.requirements.items()
+            if name not in extra or not requirement.matches(extra[name])
+        }
+
 
 class MatchedRoute(NamedTuple):
     path: str | None
     namespace: str
     component: Any
     params: dict
-
-
-class Mismatch(NamedTuple):
-    """Why a router has no route: how far the search went.
-
-    `namespaces` are those of the path. There is none if the path is unknown.
-
-    `refused` has the requirements that are not fulfilled, for each route of
-    the namespace. There is none if the path does not have this namespace.
-    """
-    path: str
-    namespaces: tuple = ()
-    refused: tuple[Mapping, ...] = ()
 
 
 def route_sorter(route):
@@ -514,7 +510,8 @@ class Router(MutableMapping):
             tree.attach(tree.insert(path), path, group)
             self._groups[path] = group
         else:
-            if group.name and group.name != name:
+            # A route without a name says nothing about the one of its path.
+            if name and group.name and group.name != name:
                 raise NameError(
                     f"Path {path!r} is already named {group.name!r}: "
                     f"use the same name instead of {name!r}.")
@@ -571,27 +568,13 @@ class Router(MutableMapping):
                         path, namespace, (<tuple>route)[0], found[1]))
         return None
 
-    def get_mismatch(self, str path, namespace, extra=None):
-        """Why `get` returns None, or None if there is a route.
+    def get_group(self, str path):
+        """What is registered for a path: its routes, by namespace, or None.
 
-        This is meant to be called after `get`, which stays fast.
+        This tells why `get` returns None, for example.
         """
         cdef PathTree tree = self._tree
-        group, _ = tree.match(path)
-        if group is None:
-            return Mismatch(path)
-        extra = {} if extra is None else extra
-        refused = []
-        for route in group.get(namespace, ()):
-            unfulfilled = {
-                name: requirement
-                for name, requirement in route.requirements.items()
-                if name not in extra or not requirement.matches(extra[name])
-            }
-            if not unfulfilled:
-                return None
-            refused.append(unfulfilled)
-        return Mismatch(path, tuple(group), tuple(refused))
+        return tree.match(path)[0]
 
     def get_by_name(self, name):
         path = self._names.get(name)

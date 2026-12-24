@@ -115,3 +115,40 @@ def test_union_named():
 
     with pytest.raises(NameError):
         router1 | router2
+
+
+def named_and_not():
+    named, unnamed = Router(), Router()
+    named.add("/users", "GET", "list", name="users")
+    unnamed.add("/users", "POST", "create")
+    return named, unnamed
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_merging_keeps_the_name(reverse):
+    first, second = sorted(
+        named_and_not(), key=lambda router: "GET" in router["/users"],
+        reverse=reverse)
+    merged = first | second
+    assert set(merged["/users"]) == {"GET", "POST"}
+    assert merged.path_for("users") == "/users"
+
+    first |= second
+    assert first == merged
+    assert first.path_for("users") == "/users"
+
+
+@pytest.mark.parametrize("reverse", (False, True))
+def test_merging_different_names(reverse):
+    names = ["users", "people"]
+    if reverse:
+        names.reverse()
+    first, second = Router(), Router()
+    first.add("/users", "GET", "list", name=names[0])
+    second.add("/users", "POST", "create", name=names[1])
+    with pytest.raises(NameError):
+        first | second
+    with pytest.raises(NameError):
+        first |= second
+    assert list(first["/users"]) == ["GET"]
+    assert first["/users"].name == names[0]
